@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black">
+	<meta name="apple-mobile-web-app-title" content="V-Switcher">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="theme-color" content="#0a0a0c">
+
+	<title>Virtual Switcher</title>
+	  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+	<a href="#multiviewer" id="skip-link">Skip to switcher</a>
+
+	<div id="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-title" aria-describedby="welcome-sub">
+		<div id="welcome-dialog" tabindex="-1">
+			<div id="welcome-title">VIRTUAL SWITCHER</div>
+			<div id="welcome-sub">An interactive video production training tool. Use the switcher panel below to practice Program/Preview routing, transitions, and DSK keying.</div>
+			<div id="welcome-fullscreen-tip" role="note">&#x26A0;&#xFE0F; For the best experience, use this tool in <strong>full screen</strong>. Buttons are sized for full-screen use.</div>
+			<button id="welcome-btn-fullscreen" onclick="enterFullscreenAndStart()">⛶ ENTER FULLSCREEN &amp; START</button>
+			<button id="welcome-btn-skip" onclick="dismissWelcome()">Continue without fullscreen</button>
+		</div>
+	</div>
+
+	<div id="wrapper">
+		<div id="device-badge" aria-hidden="true"></div>
+
+		<!-- MODE TOGGLE -->
+		<div id="mode-bar" role="toolbar" aria-label="Switcher mode controls">
+			<button class="mode-btn mode-active" id="mode-freeplay" onclick="setMode('freeplay')" aria-pressed="true">FREEPLAY</button>
+			<button class="mode-btn" id="mode-quiz" onclick="setMode('quiz')" aria-pressed="false">QUIZ MODE</button>
+			<button id="fullscreen-btn" onclick="toggleFullscreen()" aria-label="Toggle fullscreen">⛶ FULLSCREEN</button>
+		</div>
+
+		<!-- QUIZ PROMPT BAR (hidden in freeplay) -->
+		<div id="quiz-bar" role="region" aria-label="Quiz controls">
+			<div id="quiz-status" aria-live="polite">
+				<span id="quiz-question-num" aria-label="Question number">1/10</span>
+				<span id="quiz-score-display" aria-label="Current score">Score: 0</span>
+				<span id="quiz-timer" aria-label="Elapsed time">0:00</span>
+				<button class="quiz-action-btn quiz-exit-btn" onclick="setMode('freeplay')" aria-label="Exit quiz and return to freeplay">← EXIT QUIZ</button>
+			</div>
+			<div id="quiz-prompt" aria-live="assertive" aria-atomic="true">Press START to begin the quiz</div>
+			<div id="quiz-actions">
+				<button class="quiz-action-btn" id="quiz-start-btn" onclick="startQuiz()">START</button>
+				<button class="quiz-action-btn quiz-check-btn" id="quiz-check-btn" onclick="checkAnswer()" hidden>CHECK</button>
+				<button class="quiz-action-btn" id="quiz-skip-btn" onclick="skipQuestion()" hidden>SKIP</button>
+			</div>
+		</div>
+
+		<!-- QUIZ NAME INPUT (shown before quiz starts) -->
+		<div id="quiz-name-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-name-heading" aria-describedby="quiz-name-desc">
+			<div id="quiz-name-dialog" tabindex="-1">
+				<div id="quiz-name-heading" class="dialog-heading">QUIZ MODE</div>
+				<div id="quiz-name-desc" class="dialog-copy">Enter your name to begin. You'll have 10 switching tasks to complete. Your score and time will be recorded.</div>
+				<label for="quiz-name-input" class="dialog-label">Your Name</label>
+				<input type="text" id="quiz-name-input" placeholder="e.g. Jane Smith" autocomplete="name" />
+				<button id="quiz-name-btn" onclick="submitQuizName()">BEGIN QUIZ</button>
+				<button id="quiz-name-back-btn" onclick="setMode('freeplay')">← BACK TO FREEPLAY</button>
+			</div>
+		</div>
+
+		<!-- QUIZ RESULTS OVERLAY -->
+		<div id="quiz-results-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-results-title" aria-describedby="quiz-results-score">
+			<div id="quiz-results-dialog" tabindex="-1">
+				<div id="quiz-results-title">QUIZ COMPLETE</div>
+				<div id="quiz-results-name"></div>
+				<div id="quiz-results-score" aria-live="polite"></div>
+				<div id="quiz-results-time"></div>
+				<div id="quiz-results-code"></div>
+				<div id="quiz-results-breakdown" role="list" aria-label="Question breakdown"></div>
+				<div class="quiz-results-note">Your results have been automatically sent to your instructor.</div>
+				<button id="quiz-freeplay-btn" onclick="setMode('freeplay')">FREEPLAY</button>
+			</div>
+		</div>
+
+		<!-- ============ MULTIVIEWER ============ -->
+		<div id="multiviewer" role="region" aria-label="Multiviewer display">
+			<div id="mv-inner">
+				<div id="mv-top">
+					<div class="mv-large pvw-box">
+						<div class="mv-large-inner">
+							<div class="mv-label">PREVIEW</div>
+							<div class="mv-source-name" id="mv-pvw-name">BLK</div>
+						</div>
+					</div>
+					<div class="mv-large pgm-box">
+						<div class="mv-large-inner">
+							<div class="mv-label">PROGRAM</div>
+							<div class="mv-source-name" id="mv-pgm-name">BLK</div>
+							<div class="mv-dsk-overlay" id="dsk-overlay-1"></div>
+							<div class="mv-dsk-overlay" id="dsk-overlay-2"></div>
+							<div class="mv-dsk-overlay" id="dsk-overlay-3"></div>
+							<div class="mv-dsk-overlay" id="dsk-overlay-4"></div>
+							<div class="mv-source-name mv-dissolve-layer" id="mv-pgm-dissolve"></div>
+						</div>
+					</div>
+				</div>
+				<div id="mv-grid"></div>
+			</div>
+		</div>
+
+		<!-- ============ SWITCHER PANEL (HORIZONTAL) ============ -->
+		<div id="panel" role="main" aria-label="Switcher control panel">
+
+			<!-- LEFT: SOURCE ROWS -->
+			<div id="panel-sources">
+
+				<!-- KEY TYPE ROW -->
+				<div class="row-section" role="group" aria-labelledby="label-keytype">
+					<div class="row-label" id="label-keytype">Type of Key</div>
+					<div class="button-row" id="key-type-row">
+						<button class="src-btn key-type-active" id="key-type-0" onclick="selectKeyMode(0)" aria-pressed="true">SELF</button>
+						<button class="src-btn" id="key-type-1" onclick="selectKeyMode(1)" aria-pressed="false">LUMA</button>
+						<button class="src-btn" id="key-type-2" onclick="selectKeyMode(2)" aria-pressed="false">CHR</button>
+						<div class="control-divider" aria-hidden="true"></div>
+						<button class="src-btn" id="dve-toggle" onclick="toggleDVE()" aria-pressed="false">DVE</button>
+					</div>
+				</div>
+
+				<!-- KEY SOURCE ROW -->
+				<div class="row-section" role="group" aria-labelledby="label-keysrc">
+					<div class="row-label" id="label-keysrc">Key Source</div>
+					<div class="button-row" id="dsk-source-row"></div>
+				</div>
+
+				<!-- PROGRAM ROW -->
+				<div class="row-section" role="group" aria-labelledby="label-pgm">
+					<div class="row-label" id="label-pgm">Program (PGM)</div>
+					<div class="button-row" id="pgm-row"></div>
+				</div>
+
+				<!-- PREVIEW ROW -->
+				<div class="row-section" role="group" aria-labelledby="label-pvw">
+					<div class="row-label" id="label-pvw">Preview (PVW)</div>
+					<div class="button-row" id="pvw-row"></div>
+				</div>
+
+			</div>
+
+			<!-- RIGHT HALF: TRANSITION + DSK -->
+			<div id="panel-right">
+
+				<!-- TRANSITION CONTROLS -->
+				<div id="panel-transitions" role="group" aria-labelledby="label-trans">
+					<div class="row-label row-label-center" id="label-trans">Transition</div>
+					<button class="trans-btn cut-btn" id="btn-cut" onclick="doCut()" aria-label="Cut: instant transition from Preview to Program">CUT</button>
+					<button class="trans-btn auto-btn" id="btn-auto" onclick="doDissolve()" aria-label="Auto: dissolve transition from Preview to Program">AUTO</button>
+				</div>
+
+				<!-- DSK CONTROLS -->
+				<div id="panel-dsk" role="group" aria-labelledby="label-dsk">
+					<div class="row-label row-label-center" id="label-dsk">DSK</div>
+
+					<!-- DSK SOURCE INFO -->
+					<div class="dsk-group">
+						<div class="dsk-btn-grid dsk-info-row">
+							<div class="dsk-info" id="dsk-info-1">BLK | SELF</div>
+							<div class="dsk-sep"></div>
+							<div class="dsk-info" id="dsk-info-2">BLK | SELF</div>
+							<div class="dsk-sep"></div>
+							<div class="dsk-info" id="dsk-info-3">BLK | SELF</div>
+							<div class="dsk-sep"></div>
+							<div class="dsk-info" id="dsk-info-4">BLK | SELF</div>
+						</div>
+					</div>
+
+					<!-- DSK SELECT -->
+					<div class="dsk-group" role="group" aria-label="Select active DSK channel">
+						<div class="dsk-btn-grid">
+							<button class="dsk-btn dsk-sel-active" id="dsk-sel-1" onclick="selectDSK(0)" aria-pressed="true" aria-label="Select DSK channel 1">SEL 1</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-sel-2" onclick="selectDSK(1)" aria-pressed="false" aria-label="Select DSK channel 2">SEL 2</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-sel-3" onclick="selectDSK(2)" aria-pressed="false" aria-label="Select DSK channel 3">SEL 3</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-sel-4" onclick="selectDSK(3)" aria-pressed="false" aria-label="Select DSK channel 4">SEL 4</button>
+						</div>
+					</div>
+
+					<!-- DSK CUT per channel -->
+					<div class="dsk-group" role="group" aria-label="DSK cut on/off per channel">
+						<div class="dsk-btn-grid">
+							<button class="dsk-btn" id="dsk-cut-1" onclick="dskCutChannel(0)" aria-label="Cut DSK 1 on or off">CUT</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-cut-2" onclick="dskCutChannel(1)" aria-label="Cut DSK 2 on or off">CUT</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-cut-3" onclick="dskCutChannel(2)" aria-label="Cut DSK 3 on or off">CUT</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-cut-4" onclick="dskCutChannel(3)" aria-label="Cut DSK 4 on or off">CUT</button>
+						</div>
+					</div>
+
+					<!-- DSK AUTO per channel -->
+					<div class="dsk-group" role="group" aria-label="DSK auto dissolve per channel">
+						<div class="dsk-btn-grid">
+							<button class="dsk-btn" id="dsk-auto-1" onclick="dskAutoChannel(0)" aria-label="Auto dissolve DSK 1">AUTO</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-auto-2" onclick="dskAutoChannel(1)" aria-label="Auto dissolve DSK 2">AUTO</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-auto-3" onclick="dskAutoChannel(2)" aria-label="Auto dissolve DSK 3">AUTO</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="dsk-auto-4" onclick="dskAutoChannel(3)" aria-label="Auto dissolve DSK 4">AUTO</button>
+						</div>
+					</div>
+
+					<!-- DVE CONTROLS -->
+					<div class="dsk-group" id="dve-controls" role="group" aria-label="DVE position and size controls">
+						<div class="dve-strip">
+							<div class="dve-strip-section">
+								<div class="dve-strip-label">POS</div>
+								<div class="dve-arrow-grid" role="group" aria-label="DVE directional controls">
+									<div class="dve-arrow-spacer" aria-hidden="true"></div>
+									<button class="dve-arrow-btn" onclick="nudgeDVE('up')" aria-label="Move DVE up">&#9650;</button>
+									<div class="dve-arrow-spacer" aria-hidden="true"></div>
+									<button class="dve-arrow-btn" onclick="nudgeDVE('left')" aria-label="Move DVE left">&#9664;</button>
+									<button class="dve-arrow-btn dve-center-btn" onclick="nudgeDVE('center')" aria-label="Center DVE position">C</button>
+									<button class="dve-arrow-btn" onclick="nudgeDVE('right')" aria-label="Move DVE right">&#9654;</button>
+									<div class="dve-arrow-spacer" aria-hidden="true"></div>
+									<button class="dve-arrow-btn" onclick="nudgeDVE('down')" aria-label="Move DVE down">&#9660;</button>
+									<div class="dve-arrow-spacer" aria-hidden="true"></div>
+								</div>
+								<div class="dve-coord-label" id="dve-coord-label" aria-live="polite">X:50 Y:50</div>
+							</div>
+							<div class="dve-strip-section dve-strip-scale">
+								<label for="dve-size-slider" class="dve-strip-label">SCALE</label>
+								<input type="range" id="dve-size-slider" class="dve-slider" min="15" max="100" value="100" aria-valuemin="15" aria-valuemax="100" aria-valuenow="100" aria-label="DVE size percentage">
+								<div class="dve-size-label" id="dve-size-label" aria-live="polite">100%</div>
+							</div>
+							<button class="dve-reset-btn" onclick="resetDVE()" aria-label="Reset DVE position and size to defaults">RST</button>
+						</div>
+					</div>
+
+					<!-- CHR CONTROLS -->
+					<div class="dsk-group" id="chr-controls" role="group" aria-label="Chroma key color selection">
+						<div class="dsk-group-label">Chroma Color</div>
+						<div class="dsk-btn-grid dsk-btn-grid-2">
+							<button class="dsk-btn chr-green-active" id="chr-green-btn" onclick="setChrColor('green')" aria-pressed="true" aria-label="Set chroma key to green screen">GREEN</button>
+							<div class="dsk-sep" aria-hidden="true"></div>
+							<button class="dsk-btn" id="chr-blue-btn" onclick="setChrColor('blue')" aria-pressed="false" aria-label="Set chroma key to blue screen">BLUE</button>
+						</div>
+					</div>
+
+				</div>
+
+			</div><!-- end panel-right -->
+
+		</div>
+
+	</div>
+
+	  <script src="script.js"></script>
+
+</body>
+
+</html>
